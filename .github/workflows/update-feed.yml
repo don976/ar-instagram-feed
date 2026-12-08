@@ -1,0 +1,50 @@
+# Reads the studio's latest Instagram posts four times a day and publishes a small feed (posts.json + six pictures)
+# on this repository's GitHub Pages address, where the website's home page reads it. Runs on GitHub: no computer needed.
+name: Update Instagram feed
+on:
+  schedule:
+    - cron: "23 2,8,14,20 * * *"   # 12:23pm, 6:23pm, 12:23am and 6:23am Queensland time
+  workflow_dispatch:                # and by hand: Actions > Update Instagram feed > Run workflow
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: instagram-feed
+  cancel-in-progress: false
+jobs:
+  feed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --quiet "pillow>=10,<13"
+      - name: Read Instagram
+        run: python fetch_feed.py
+        env:
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          META_IG_ACCOUNT_ID: ${{ vars.META_IG_ACCOUNT_ID }}
+      - name: Save the feed in the repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A docs
+          if ! git diff --cached --quiet; then
+            git commit -m "Feed updated"
+          elif [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -gt 3888000 ]; then
+            # GitHub switches a schedule off after 60 days with no change to the repository: leave a mark every 45
+            git commit --allow-empty -m "Still running"
+          fi
+          git push
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs
+      - id: deploy
+        uses: actions/deploy-pages@v5

@@ -9,5 +9,6 @@ that file for its "Follow us" row. If the job ever fails, the page keeps showing
 - The Meta key lives only in this repository's secret store (Settings > Secrets and variables > Actions >
   `META_ACCESS_TOKEN`). It is never written to a file or a log. The account number is a repository variable (`META_IG_ACCOUNT_ID`).
 - Run it by hand: Actions > Update Instagram feed > Run workflow.
+- Publishing is tried twice, half a minute apart, because GitHub's publish step can fail for a moment on its own.
 - If a run fails, GitHub emails the repository's owner. A key that stops working shows as "Meta answered HTTP 400" or 401
   in the run's log: put a new key in the secret store and run it by hand.

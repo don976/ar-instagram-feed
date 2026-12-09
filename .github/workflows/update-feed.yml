@@ -5,6 +5,11 @@ on:
   schedule:
     - cron: "23 2,8,14,20 * * *"   # 12:23pm, 6:23pm, 12:23am and 6:23am Queensland time
   workflow_dispatch:                # and by hand: Actions > Update Instagram feed > Run workflow
+    inputs:
+      test_second_try:
+        description: "Test only: make the first publish fail on purpose, to prove the second try works"
+        type: boolean
+        default: false
 permissions:
   contents: write
   pages: write
@@ -18,7 +23,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy_again.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -46,5 +51,17 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: docs
+      # Publishing can fail for a moment on GitHub's side: on 9 Dec 2026 it could not find the bundle saved one
+      # second earlier. So try, and if that fails wait half a minute and try once more. Two failures fail the run.
       - id: deploy
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+        with:
+          artifact_name: ${{ inputs.test_second_try && 'missing-on-purpose' || 'github-pages' }}
+      - name: Wait before the second try
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - id: deploy_again
+        name: Publish, second try
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v5
